@@ -313,7 +313,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (track.provider !== 'youtube') {
+      if (track.provider !== 'youtube' && !audioModeConfiguredRef.current) {
         await ensureAudioMode();
       }
 

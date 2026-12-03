@@ -9,6 +9,7 @@ import {
   LyricsError,
 } from '../src/services/lyricsService';
 import {
+  buildRoomChatMessage,
   computeDriftAdjustedPosition,
   generateRoomCode,
   normalizeRoomCode,
@@ -114,4 +115,10 @@ test('roomService generates valid room codes and computes drift-adjusted timesta
     3500
   );
   assert.equal(playingPos, 42.5);
+
+  assert.equal(buildRoomChatMessage('Host', '   '), null);
+  const msg = buildRoomChatMessage('Host', ' Drop next track! ');
+  assert.ok(msg);
+  assert.equal(msg.senderName, 'Host');
+  assert.equal(msg.text, 'Drop next track!');
 });

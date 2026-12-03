@@ -2,14 +2,18 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useMem
 
 import { usePlayer } from '../player/PlayerContext';
 import {
+  buildRoomChatMessage,
   computeDriftAdjustedPosition,
   connectListeningRoom,
   generateRoomCode,
   normalizeRoomCode,
+  type RoomChatMessage,
   type RoomConnection,
+  type RoomSongRequest,
   type RoomSyncPayload,
 } from '../services/roomService';
 import { isSupabaseConfigured } from '../services/supabaseService';
+import type { Track } from '../types/music';
 
 type RoomRole = 'host' | 'guest' | null;
 
@@ -17,22 +21,34 @@ type RoomContextValue = {
   supabaseReady: boolean;
   roomCode: string | null;
   role: RoomRole;
+  displayName: string;
+  setDisplayName: (name: string) => void;
   memberCount: number;
   connectionStatus: string;
+  messages: RoomChatMessage[];
+  songRequests: RoomSongRequest[];
   createRoom: () => void;
   joinRoom: (code: string) => void;
   leaveRoom: () => void;
+  sendChatMessage: (text: string) => void;
+  requestTrackInRoom: (track: Track) => void;
+  acceptSongRequest: (request: RoomSongRequest, mode: 'play' | 'queue') => void;
+  dismissSongRequest: (requestId: string) => void;
 };
 
 const RoomContext = createContext<RoomContextValue | null>(null);
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
-  const { currentTrack, isPlaying, currentTime, playTrack, togglePlayPause, seekTo } = usePlayer();
+  const { currentTrack, isPlaying, currentTime, playTrack, enqueueTrack, togglePlayPause, seekTo } =
+    usePlayer();
 
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [role, setRole] = useState<RoomRole>(null);
+  const [displayName, setDisplayName] = useState('Listener');
   const [memberCount, setMemberCount] = useState(0);
   const [connectionStatus, setConnectionStatus] = useState('disconnected');
+  const [messages, setMessages] = useState<RoomChatMessage[]>([]);
+  const [songRequests, setSongRequests] = useState<RoomSongRequest[]>([]);
 
   const connRef = useRef<RoomConnection | null>(null);
   const participantId = useId();
@@ -48,6 +64,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     setRoomCode(null);
     setRole(null);
     setMemberCount(0);
+    setMessages([]);
+    setSongRequests([]);
     setConnectionStatus('disconnected');
   }, []);
 
@@ -68,25 +86,35 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     });
   }, [participantId]);
 
+  const appendChat = useCallback((msg: RoomChatMessage) => {
+    setMessages((prev) => [...prev.slice(-49), msg]);
+  }, []);
+
+  const appendSongRequest = useCallback((req: RoomSongRequest) => {
+    setSongRequests((prev) =>
+      prev.some((item) => item.track.id === req.track.id) ? prev : [req, ...prev].slice(0, 20)
+    );
+  }, []);
+
   const createRoom = useCallback(() => {
     if (!isSupabaseConfigured()) return;
     leaveRoom();
     const code = generateRoomCode();
-    const conn = connectListeningRoom(
-      code,
-      participantId,
-      () => {},
-      setMemberCount,
-      (status) => {
+    const conn = connectListeningRoom(code, participantId, {
+      onSync: () => {},
+      onChat: appendChat,
+      onSongRequest: appendSongRequest,
+      onMembersChange: setMemberCount,
+      onStatus: (status) => {
         setConnectionStatus(status);
         if (status === 'SUBSCRIBED') broadcastHostState();
-      }
-    );
+      },
+    });
     if (!conn) return;
     connRef.current = conn;
     setRoomCode(code);
     setRole('host');
-  }, [broadcastHostState, leaveRoom, participantId]);
+  }, [appendChat, appendSongRequest, broadcastHostState, leaveRoom, participantId]);
 
   const handleGuestSync = useCallback(
     async (payload: RoomSyncPayload) => {
@@ -118,20 +146,61 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const code = normalizeRoomCode(rawCode);
       if (!isSupabaseConfigured() || code.length < 4) return;
       leaveRoom();
-      const conn = connectListeningRoom(
-        code,
-        participantId,
-        (payload) => void handleGuestSync(payload),
-        setMemberCount,
-        setConnectionStatus
-      );
+      const conn = connectListeningRoom(code, participantId, {
+        onSync: (payload) => void handleGuestSync(payload),
+        onChat: appendChat,
+        onSongRequest: appendSongRequest,
+        onMembersChange: setMemberCount,
+        onStatus: setConnectionStatus,
+      });
       if (!conn) return;
       connRef.current = conn;
       setRoomCode(code);
       setRole('guest');
     },
-    [handleGuestSync, leaveRoom, participantId]
+    [appendChat, appendSongRequest, handleGuestSync, leaveRoom, participantId]
   );
+
+  const sendChatMessage = useCallback(
+    (text: string) => {
+      if (!connRef.current || !roomCode) return;
+      const msg = buildRoomChatMessage(displayName || (role === 'host' ? 'Host' : 'Listener'), text);
+      if (!msg) return;
+      appendChat(msg);
+      connRef.current.sendChat(msg);
+    },
+    [appendChat, displayName, role, roomCode]
+  );
+
+  const requestTrackInRoom = useCallback(
+    (track: Track) => {
+      if (!connRef.current || !roomCode || !track.isPlayable) return;
+      const req: RoomSongRequest = {
+        id: `req_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        requesterName: displayName.trim() || 'Listener',
+        track,
+        sentAtMs: Date.now(),
+      };
+      connRef.current.sendSongRequest(req);
+    },
+    [displayName, roomCode]
+  );
+
+  const acceptSongRequest = useCallback(
+    (request: RoomSongRequest, mode: 'play' | 'queue') => {
+      setSongRequests((prev) => prev.filter((r) => r.id !== request.id));
+      if (mode === 'play') {
+        void playTrack(request.track);
+      } else {
+        enqueueTrack(request.track, 'next');
+      }
+    },
+    [enqueueTrack, playTrack]
+  );
+
+  const dismissSongRequest = useCallback((requestId: string) => {
+    setSongRequests((prev) => prev.filter((r) => r.id !== requestId));
+  }, []);
 
   useEffect(() => {
     if (role !== 'host' || !connRef.current) return;
@@ -145,13 +214,36 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       supabaseReady: isSupabaseConfigured(),
       roomCode,
       role,
+      displayName,
+      setDisplayName,
       memberCount,
       connectionStatus,
+      messages,
+      songRequests,
       createRoom,
       joinRoom,
       leaveRoom,
+      sendChatMessage,
+      requestTrackInRoom,
+      acceptSongRequest,
+      dismissSongRequest,
     }),
-    [connectionStatus, createRoom, joinRoom, leaveRoom, memberCount, role, roomCode]
+    [
+      acceptSongRequest,
+      connectionStatus,
+      createRoom,
+      dismissSongRequest,
+      displayName,
+      joinRoom,
+      leaveRoom,
+      memberCount,
+      messages,
+      requestTrackInRoom,
+      role,
+      roomCode,
+      sendChatMessage,
+      songRequests,
+    ]
   );
 
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;

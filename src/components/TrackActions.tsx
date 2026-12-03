@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useLibrary } from '@/database/LibraryContext';
+import { useRoom } from '@/database/RoomContext';
 import { usePlayer } from '@/player/PlayerContext';
 import { WaveTheme } from '@/theme/tokens';
 import type { Track } from '@/types/music';
@@ -15,7 +16,9 @@ type TrackActionsProps = {
 export function TrackActions({ track, onAddToPlaylist }: TrackActionsProps) {
   const { isFavourite, toggleFavourite } = useLibrary();
   const { enqueueTrack } = usePlayer();
+  const { role, requestTrackInRoom } = useRoom();
   const [queuedFlash, setQueuedFlash] = useState(false);
+  const [requestedFlash, setRequestedFlash] = useState(false);
   const liked = isFavourite(track.id);
 
   const handleQueue = () => {
@@ -24,8 +27,32 @@ export function TrackActions({ track, onAddToPlaylist }: TrackActionsProps) {
     setTimeout(() => setQueuedFlash(false), 900);
   };
 
+  const handleRequest = () => {
+    requestTrackInRoom(track);
+    setRequestedFlash(true);
+    setTimeout(() => setRequestedFlash(false), 1200);
+  };
+
   return (
     <View style={styles.row}>
+      {role === 'guest' && track.isPlayable ? (
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation();
+            handleRequest();
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Request song in room"
+          style={styles.btn}
+        >
+          <Ionicons
+            name={requestedFlash ? 'checkmark' : 'paper-plane-outline'}
+            size={17}
+            color={requestedFlash ? WaveTheme.colors.success : WaveTheme.colors.accentBright}
+          />
+        </Pressable>
+      ) : null}
       {track.isPlayable ? (
         <Pressable
           onPress={(e) => {

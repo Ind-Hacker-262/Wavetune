@@ -18,9 +18,11 @@ import {
   clampSeekTime,
   createQueueForPlayback,
   cycleRepeatMode as nextRepeatMode,
+  enqueueTrackInState,
   getNextTrackIndex,
   getPreviousTrackIndex,
   INITIAL_QUEUE_STATE,
+  removeTrackFromQueueState,
   toggleShuffleState,
   type QueueState,
 } from './queueLogic';
@@ -39,7 +41,11 @@ export type PlayerContextValue = {
   repeatMode: RepeatMode;
   error: string | null;
   ytCommand: YouTubeEmbedCommand | null;
+  sleepTimerMinutes: number | null;
   playTrack: (track: Track, queueTracks?: Track[]) => Promise<void>;
+  enqueueTrack: (track: Track, placement?: 'next' | 'end') => void;
+  removeFromQueue: (index: number) => void;
+  setSleepTimer: (minutes: number | null) => void;
   skipToIndex: (index: number) => void;
   togglePlayPause: () => void;
   nextTrack: () => void;
@@ -99,6 +105,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   });
   const [ytCommand, setYtCommand] = useState<YouTubeEmbedCommand | null>(null);
   const [intendedPlaying, setIntendedPlaying] = useState<boolean>(false);
+  const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
   const [volume, setVolumeState] = useState<number>(preferences.defaultVolume);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +115,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const hasPlayedAudioRef = useRef<boolean>(false);
   const lastUserToggleAtRef = useRef<number>(0);
   const consecutivePausedTicksRef = useRef<number>(0);
+  const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const volumeRef = useRef<number>(preferences.defaultVolume);
   const skipIntervalRef = useRef<number>(preferences.skipIntervalSeconds);
   const cmdSeqRef = useRef<number>(0);
@@ -163,6 +171,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void ensureAudioMode();
     return () => {
+      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
       disposePlaylist();
     };
   }, [disposePlaylist, ensureAudioMode]);
@@ -347,6 +356,85 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       activateTrackAtIndex(updated, true);
     },
     [activateTrackAtIndex]
+  );
+
+  const enqueueTrack = useCallback(
+    (track: Track, placement?: 'next' | 'end') => {
+      if (!track.isPlayable) {
+        setError(track.unplayableReason ?? 'This track cannot be queued.');
+        return;
+      }
+      const mode = placement ?? preferences.queuePlacement;
+      const current = queueRef.current;
+      if (current.queue.length === 0 || current.currentIndex < 0) {
+        void playTrack(track);
+        return;
+      }
+      const updated = enqueueTrackInState(current, track, mode);
+      queueRef.current = updated;
+      setQueueState(updated);
+
+      const active = updated.queue[updated.currentIndex];
+      const playlist = playlistRef.current;
+      if (playlist && active && active.provider !== 'youtube' && track.provider !== 'youtube') {
+        const resumePos = playlist.currentTime;
+        const wasPlaying = intendedPlayingRef.current;
+        mountAudioPlaylist(updated, wasPlaying);
+        if (resumePos > 0 && playlistRef.current) {
+          void playlistRef.current.seekTo(resumePos);
+        }
+      }
+    },
+    [mountAudioPlaylist, playTrack, preferences.queuePlacement]
+  );
+
+  const removeFromQueue = useCallback(
+    (index: number) => {
+      const current = queueRef.current;
+      const updated = removeTrackFromQueueState(current, index);
+      if (updated === current) return;
+      queueRef.current = updated;
+      setQueueState(updated);
+
+      const active = updated.queue[updated.currentIndex];
+      const playlist = playlistRef.current;
+      if (playlist && active && active.provider !== 'youtube') {
+        const resumePos = playlist.currentTime;
+        const wasPlaying = intendedPlayingRef.current;
+        mountAudioPlaylist(updated, wasPlaying);
+        if (resumePos > 0 && playlistRef.current) {
+          void playlistRef.current.seekTo(resumePos);
+        }
+      }
+    },
+    [mountAudioPlaylist]
+  );
+
+  const setSleepTimer = useCallback(
+    (minutes: number | null) => {
+      if (sleepTimerRef.current) {
+        clearTimeout(sleepTimerRef.current);
+        sleepTimerRef.current = null;
+      }
+      setSleepTimerMinutes(minutes);
+      if (minutes && minutes > 0) {
+        sleepTimerRef.current = setTimeout(() => {
+          setSleepTimerMinutes(null);
+          sleepTimerRef.current = null;
+          if (!intendedPlayingRef.current) return;
+          const active = queueRef.current.queue[queueRef.current.currentIndex];
+          intendedPlayingRef.current = false;
+          setIntendedPlaying(false);
+          if (active?.provider === 'youtube') {
+            sendYouTubeCommand({ type: 'pause' });
+            setYtStatus((prev) => ({ ...prev, playing: false }));
+          } else {
+            playlistRef.current?.pause();
+          }
+        }, minutes * 60_000);
+      }
+    },
+    [sendYouTubeCommand]
   );
 
   const togglePlayPause = useCallback(() => {
@@ -601,7 +689,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       repeatMode: queueState.repeatMode,
       error,
       ytCommand,
+      sleepTimerMinutes,
       playTrack,
+      enqueueTrack,
+      removeFromQueue,
+      setSleepTimer,
       skipToIndex,
       togglePlayPause,
       nextTrack,
@@ -623,6 +715,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack,
       cycleRepeatMode,
       duration,
+      enqueueTrack,
       error,
       handleYouTubeEnded,
       initialBuffering,
@@ -635,12 +728,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       queueState.repeatMode,
       queueState.shuffle,
       registerOnTrackPlay,
+      removeFromQueue,
       reportYouTubeError,
       reportYouTubeStatus,
       retryCurrentTrack,
       seekTo,
+      setSleepTimer,
       setVolume,
       skipToIndex,
+      sleepTimerMinutes,
       stableIsPlaying,
       togglePlayPause,
       toggleShuffle,

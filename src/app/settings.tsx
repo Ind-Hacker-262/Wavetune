@@ -10,6 +10,10 @@ import { usePlayer } from '@/player/PlayerContext';
 import { WaveTheme } from '@/theme/tokens';
 
 const SKIP_OPTIONS = [10, 15, 30] as const;
+const QUEUE_PLACEMENT_OPTIONS = [
+  ['end', 'Add to End'],
+  ['next', 'Play Next'],
+] as const;
 const VOLUME_OPTIONS = [
   { label: '50%', value: 0.5 },
   { label: '75%', value: 0.75 },
@@ -102,6 +106,28 @@ export default function SettingsScreen() {
                     ]}
                   >
                     <Text style={[styles.pillText, active && styles.pillTextActive]}>{secs}s</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.rowTitle}>Smart Queue Placement</Text>
+            <Text style={styles.rowSub}>Where tapping queue places a track in Up Next</Text>
+            <View style={styles.pillGroup}>
+              {QUEUE_PLACEMENT_OPTIONS.map(([mode, label]) => {
+                const active = preferences.queuePlacement === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    onPress={() => updatePreferences({ queuePlacement: mode })}
+                    style={[
+                      styles.pill,
+                      active && { backgroundColor: accentColor, borderColor: accentColor },
+                    ]}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -223,6 +249,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   content: {
+    width: '100%',
+    maxWidth: 780,
+    alignSelf: 'center',
     padding: WaveTheme.spacing.lg,
     gap: WaveTheme.spacing.xl,
     paddingBottom: 48,

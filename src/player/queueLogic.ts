@@ -88,3 +88,50 @@ export function clampSeekTime(seconds: number, durationSeconds: number): number 
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return 0;
   return Math.min(seconds, durationSeconds);
 }
+
+export function enqueueTrackInState(
+  state: QueueState,
+  track: Track,
+  placement: 'next' | 'end'
+): QueueState {
+  if (!track.isPlayable) return state;
+  if (state.queue.length === 0 || state.currentIndex < 0) {
+    return createQueueForPlayback([track], track.id, state.shuffle, state.repeatMode);
+  }
+
+  // Avoid duplicate track IDs in queue (move upcoming copy if not currently playing).
+  const current = state.queue[state.currentIndex];
+  if (current?.id === track.id) return state;
+
+  const filteredQueue = state.queue.filter((t) => t.id !== track.id);
+  const currentIdx = Math.max(0, filteredQueue.findIndex((t) => t.id === current?.id));
+  const insertAt = placement === 'next' ? currentIdx + 1 : filteredQueue.length;
+  const nextQueue = [
+    ...filteredQueue.slice(0, insertAt),
+    track,
+    ...filteredQueue.slice(insertAt),
+  ];
+
+  const filteredOriginal = state.originalQueue.filter((t) => t.id !== track.id);
+  return {
+    ...state,
+    originalQueue: [...filteredOriginal, track],
+    queue: nextQueue,
+    currentIndex: currentIdx,
+  };
+}
+
+export function removeTrackFromQueueState(state: QueueState, index: number): QueueState {
+  if (index < 0 || index >= state.queue.length || index === state.currentIndex) {
+    return state;
+  }
+  const target = state.queue[index];
+  const nextQueue = state.queue.filter((_, i) => i !== index);
+  const nextIndex = index < state.currentIndex ? state.currentIndex - 1 : state.currentIndex;
+  return {
+    ...state,
+    originalQueue: state.originalQueue.filter((t) => t.id !== target?.id),
+    queue: nextQueue,
+    currentIndex: nextIndex,
+  };
+}

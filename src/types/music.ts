@@ -91,4 +91,5 @@ export type UserPreferences = {
   autoplayNext: boolean;
   skipIntervalSeconds: 10 | 15 | 30;
   defaultVolume: number;
+  queuePlacement: 'next' | 'end';
 };

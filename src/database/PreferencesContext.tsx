@@ -13,6 +13,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoplayNext: true,
   skipIntervalSeconds: 15,
   defaultVolume: 1,
+  queuePlacement: 'end',
 };
 
 type PreferencesContextValue = {

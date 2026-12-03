@@ -42,10 +42,13 @@ export default function NowPlayingScreen() {
     repeatMode,
     error,
     ytCommand,
+    sleepTimerMinutes,
     togglePlayPause,
     nextTrack,
     previousTrack,
     skipToIndex,
+    removeFromQueue,
+    setSleepTimer,
     seekTo,
     setVolume,
     toggleShuffle,
@@ -57,6 +60,12 @@ export default function NowPlayingScreen() {
   } = usePlayer();
 
   const artworkSize = Math.min(width - 64, 340);
+
+  const cycleSleepTimer = () => {
+    const order = [null, 15, 30, 60] as const;
+    const idx = order.indexOf(sleepTimerMinutes as (typeof order)[number]);
+    setSleepTimer(order[(idx + 1) % order.length]);
+  };
 
   const artworkAnimStyle = useAnimatedStyle(
     () => ({
@@ -86,7 +95,8 @@ export default function NowPlayingScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
+      <View style={styles.innerShell}>
+        <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
@@ -106,6 +116,25 @@ export default function NowPlayingScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <Pressable
+            onPress={cycleSleepTimer}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Sleep timer"
+            style={[styles.sleepBtn, sleepTimerMinutes !== null && styles.headerBtnActive]}
+          >
+            <Ionicons
+              name="moon-outline"
+              size={16}
+              color={
+                sleepTimerMinutes !== null ? WaveTheme.colors.accentBright : WaveTheme.colors.text
+              }
+            />
+            {sleepTimerMinutes !== null ? (
+              <Text style={styles.sleepText}>{sleepTimerMinutes}m</Text>
+            ) : null}
+          </Pressable>
+
           <Pressable
             onPress={() => setViewMode((prev) => (prev === 'lyrics' ? 'artwork' : 'lyrics'))}
             hitSlop={10}
@@ -193,6 +222,19 @@ export default function NowPlayingScreen() {
                     </Text>
                   </View>
                   <Text style={styles.queueDur}>{formatDuration(item.durationSeconds)}</Text>
+                  {!active ? (
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        removeFromQueue(index);
+                      }}
+                      hitSlop={8}
+                      accessibilityLabel="Remove from queue"
+                      style={styles.queueRemoveBtn}
+                    >
+                      <Ionicons name="close" size={16} color={WaveTheme.colors.textMuted} />
+                    </Pressable>
+                  ) : null}
                 </Pressable>
               );
             }}
@@ -404,6 +446,7 @@ export default function NowPlayingScreen() {
         track={currentTrack}
         onClose={() => setPlaylistModalOpen(false)}
       />
+      </View>
     </SafeAreaView>
   );
 }
@@ -412,6 +455,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: WaveTheme.colors.background,
+    alignItems: 'center',
+  },
+  innerShell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
     paddingHorizontal: WaveTheme.spacing.xl,
   },
   header: {
@@ -434,6 +483,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+  },
+  sleepBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    height: 36,
+    borderRadius: 18,
+  },
+  sleepText: {
+    color: WaveTheme.colors.accentBright,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  queueRemoveBtn: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerCenter: {
     flex: 1,

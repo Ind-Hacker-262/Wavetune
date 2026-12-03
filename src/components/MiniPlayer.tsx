@@ -24,12 +24,13 @@ export function MiniPlayer() {
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
   return (
-    <Pressable
-      onPress={() => router.push('/player')}
-      accessibilityRole="button"
-      accessibilityLabel={`Open player for ${currentTrack.title} by ${currentTrack.artist}`}
-      style={({ pressed }) => [styles.container, pressed && { opacity: 0.92 }]}
-    >
+    <View pointerEvents="box-none" style={styles.outerWrap}>
+      <Pressable
+        onPress={() => router.push('/player')}
+        accessibilityRole="button"
+        accessibilityLabel={`Open player for ${currentTrack.title} by ${currentTrack.artist}`}
+        style={({ pressed }) => [styles.container, pressed && { opacity: 0.92 }]}
+      >
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
       </View>
@@ -85,16 +86,22 @@ export function MiniPlayer() {
           </Pressable>
         </View>
       </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  outerWrap: {
     position: 'absolute',
     left: 10,
     right: 10,
     bottom: TAB_BAR_HEIGHT + 8,
+    alignItems: 'center',
+  },
+  container: {
+    width: '100%',
+    maxWidth: 920,
     backgroundColor: WaveTheme.colors.surfaceElevated,
     borderRadius: WaveTheme.radius.md,
     borderWidth: 1,

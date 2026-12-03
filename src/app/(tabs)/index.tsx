@@ -22,7 +22,7 @@ import { TrackActions } from '@/components/TrackActions';
 import { TrackRow } from '@/components/TrackRow';
 import { WaveTuneBrand } from '@/components/WaveTuneBrand';
 import { usePlayer } from '@/player/PlayerContext';
-import { getMusicProvider } from '@/providers';
+import { getMusicProvider, isYouTubeConfigured } from '@/providers';
 import { loadHistory } from '@/services/storageService';
 import { WaveTheme } from '@/theme/tokens';
 import type { AlbumSummary, Track } from '@/types/music';
@@ -55,7 +55,7 @@ function chunkIntoColumns<T>(items: T[], size: number): T[][] {
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
-  const { currentTrack, isPlaying, playTrack, registerOnTrackPlay } = usePlayer();
+  const { currentTrack, isPlaying, playTrack, enqueueTrack, registerOnTrackPlay } = usePlayer();
 
   const [selectedChip, setSelectedChip] = useState<HomeChip>(HOME_CHIPS[0]);
   const [quickPicks, setQuickPicks] = useState<Track[]>([]);
@@ -68,18 +68,32 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [playlistModalTrack, setPlaylistModalTrack] = useState<Track | null>(null);
 
-  const columnWidth = Math.max(280, width - 44);
+  const shellWidth = Math.min(width, 960);
+  const columnWidth = Math.max(280, Math.min(shellWidth - 44, 420));
 
   const fetchDiscovery = useCallback(async (chip: HomeChip) => {
-    const provider = getMusicProvider();
+    const provider = getMusicProvider('audius');
     const historyEntries = await loadHistory();
 
     if (chip.kind === 'query' && chip.query) {
-      const searchRes = await provider.search(chip.query, 18);
+      const [audiusRes, ytRes] = await Promise.allSettled([
+        provider.search(chip.query, 16),
+        isYouTubeConfigured()
+          ? getMusicProvider('youtube').getTracksByQuery(`${chip.query} song`, 8)
+          : Promise.resolve([] as Track[]),
+      ]);
+      const audiusData =
+        audiusRes.status === 'fulfilled'
+          ? audiusRes.value
+          : { tracks: [], artists: [], albums: [] };
+      const ytTracks = ytRes.status === 'fulfilled' ? ytRes.value : [];
+      if (audiusRes.status === 'rejected' && ytRes.status === 'rejected') {
+        throw audiusRes.reason;
+      }
       return {
-        quickPicks: searchRes.tracks,
+        quickPicks: [...ytTracks, ...audiusData.tracks],
         hindiPicks: [],
-        playlists: searchRes.albums,
+        playlists: audiusData.albums,
         recommended: [],
         historyEntries,
       };
@@ -220,6 +234,10 @@ export default function HomeScreen() {
   };
 
   const quickPickColumns = useMemo(() => chunkIntoColumns(quickPicks.slice(0, 12), 4), [quickPicks]);
+  const spotlightTrack = useMemo(
+    () => quickPicks.find((t) => t.isPlayable) ?? null,
+    [quickPicks]
+  );
   const bottomPadding = (currentTrack ? TAB_BAR_HEIGHT + 78 : TAB_BAR_HEIGHT) + 24;
 
   return (
@@ -285,6 +303,39 @@ export default function HomeScreen() {
           <ErrorState message={error} onRetry={() => void reloadDiscovery(selectedChip)} />
         ) : (
           <>
+            {spotlightTrack ? (
+              <View style={styles.spotlightCard}>
+                <ArtworkImage artwork={spotlightTrack.artwork} size={86} radius={14} preferLarge />
+                <View style={styles.spotlightMeta}>
+                  <Text style={styles.spotlightBadge}>
+                    {spotlightTrack.provider === 'youtube' ? 'SPOTLIGHT · FULL YT' : 'FEATURED PICK'}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.spotlightTitle}>
+                    {spotlightTrack.title}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.spotlightArtist}>
+                    {spotlightTrack.artist}
+                  </Text>
+                  <View style={styles.spotlightBtns}>
+                    <Pressable
+                      onPress={() => handleTrackPress(spotlightTrack, quickPicks)}
+                      style={styles.spotlightPlayBtn}
+                    >
+                      <Ionicons name="play" size={14} color={WaveTheme.colors.background} />
+                      <Text style={styles.spotlightPlayText}>Play Now</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => enqueueTrack(spotlightTrack)}
+                      style={styles.spotlightQueueBtn}
+                    >
+                      <Ionicons name="add" size={15} color={WaveTheme.colors.text} />
+                      <Text style={styles.spotlightQueueText}>Queue</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
             {recentTracks.length > 0 && selectedChip.kind === 'all' ? (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Listen Again</Text>
@@ -470,6 +521,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: WaveTheme.colors.background },
   scrollContent: {
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     paddingTop: WaveTheme.spacing.sm,
     gap: WaveTheme.spacing.lg,
   },
@@ -592,5 +646,71 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: WaveTheme.spacing.lg,
     lineHeight: 16,
+  },
+  spotlightCard: {
+    marginHorizontal: WaveTheme.spacing.lg,
+    padding: 12,
+    borderRadius: WaveTheme.radius.lg,
+    backgroundColor: WaveTheme.colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: WaveTheme.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  spotlightMeta: {
+    flex: 1,
+    gap: 4,
+  },
+  spotlightBadge: {
+    color: WaveTheme.colors.accentBright,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  spotlightTitle: {
+    color: WaveTheme.colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  spotlightArtist: {
+    color: WaveTheme.colors.textSecondary,
+    fontSize: 13,
+  },
+  spotlightBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  spotlightPlayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: WaveTheme.radius.full,
+    backgroundColor: WaveTheme.colors.text,
+  },
+  spotlightPlayText: {
+    color: WaveTheme.colors.background,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  spotlightQueueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: WaveTheme.radius.full,
+    backgroundColor: WaveTheme.colors.surface,
+    borderWidth: 1,
+    borderColor: WaveTheme.colors.border,
+  },
+  spotlightQueueText: {
+    color: WaveTheme.colors.text,
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

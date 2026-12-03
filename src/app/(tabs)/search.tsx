@@ -409,6 +409,9 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: WaveTheme.colors.background },
   header: {
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     paddingHorizontal: WaveTheme.spacing.lg,
     paddingTop: WaveTheme.spacing.sm,
     paddingBottom: WaveTheme.spacing.md,
@@ -462,6 +465,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     gap: WaveTheme.spacing.lg,
   },
   section: {

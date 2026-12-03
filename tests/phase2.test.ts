@@ -6,8 +6,10 @@ import {
   clampSeekTime,
   createQueueForPlayback,
   cycleRepeatMode,
+  enqueueTrackInState,
   getNextTrackIndex,
   getPreviousTrackIndex,
+  removeTrackFromQueueState,
   toggleShuffleState,
 } from '../src/player/queueLogic';
 import type { Track } from '../src/types/music';
@@ -71,4 +73,19 @@ test('repeatMode cycling, next/previous navigation, and seek clamping work on bo
   assert.equal(clampSeekTime(-10, 180), 0);
   assert.equal(clampSeekTime(250, 180), 180);
   assert.equal(clampSeekTime(45, 0), 0);
+});
+
+test('enqueueTrackInState inserts next/end without duplicating and removeTrackFromQueueState adjusts index', () => {
+  const tracks = [makeTrack('1'), makeTrack('2')];
+  let state = createQueueForPlayback(tracks, '1', false, 'off');
+
+  state = enqueueTrackInState(state, makeTrack('3'), 'next');
+  assert.deepEqual(state.queue.map((t) => t.id), ['1', '3', '2']);
+
+  state = enqueueTrackInState(state, makeTrack('3'), 'end');
+  assert.deepEqual(state.queue.map((t) => t.id), ['1', '2', '3']);
+
+  state = removeTrackFromQueueState(state, 1);
+  assert.deepEqual(state.queue.map((t) => t.id), ['1', '3']);
+  assert.equal(state.currentIndex, 0);
 });

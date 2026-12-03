@@ -86,14 +86,31 @@ export default function HomeScreen() {
     }
 
     const genreParam = chip.kind === 'genre' ? chip.label : undefined;
-    const [trendingRes, playlistsRes, hindiRes] = await Promise.all([
+    const [trendingResult, playlistsResult, hindiResult] = await Promise.allSettled([
       provider.getTrendingTracks(16, genreParam),
       provider.getFeaturedPlaylists(10),
       chip.kind === 'all' ? provider.getTracksByQuery('hindi lofi', 12) : Promise.resolve([]),
     ]);
 
+    if (
+      trendingResult.status === 'rejected' &&
+      playlistsResult.status === 'rejected' &&
+      hindiResult.status === 'rejected'
+    ) {
+      throw trendingResult.reason;
+    }
+
+    const trendingRes = trendingResult.status === 'fulfilled' ? trendingResult.value : [];
+    const playlistsRes = playlistsResult.status === 'fulfilled' ? playlistsResult.value : [];
+    const hindiRes = hindiResult.status === 'fulfilled' ? hindiResult.value : [];
+
     const seed = historyEntries[0]?.track ?? trendingRes.find((t) => t.isPlayable);
-    const recRes = await provider.getRecommendedTracks(seed, 10);
+    let recRes: Track[] = [];
+    try {
+      recRes = await provider.getRecommendedTracks(seed, 10);
+    } catch {
+      recRes = [];
+    }
 
     return {
       quickPicks: trendingRes,

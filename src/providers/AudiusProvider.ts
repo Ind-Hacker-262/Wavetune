@@ -165,6 +165,14 @@ export type AudiusProviderOptions = {
   fetchFn?: typeof fetch;
 };
 
+function isHostedHttpsWeb(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    window.location?.protocol === 'https:'
+  );
+}
+
 export class AudiusProvider implements MusicProvider {
   readonly id = 'audius' as const;
   readonly displayName = 'Audius';
@@ -190,14 +198,24 @@ export class AudiusProvider implements MusicProvider {
     }
 
     const url = `${this.baseUrl}${path}?${params.toString()}`;
+    const useProxy = isHostedHttpsWeb() && this.baseUrl === DEFAULT_BASE_URL;
+    const proxyParams = new URLSearchParams(params);
+    proxyParams.set('path', path);
+    const requestUrl = useProxy ? `/api/audius?${proxyParams.toString()}` : url;
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
       const headers: Record<string, string> = { Accept: 'application/json' };
-      if (this.apiKey) headers['x-api-key'] = this.apiKey;
+      if (!useProxy && this.apiKey) headers['x-api-key'] = this.apiKey;
 
-      const res = await this.fetchFn(url, { headers, signal: controller.signal });
+      let res = await this.fetchFn(requestUrl, { headers, signal: controller.signal });
+      if (useProxy && res.status === 404) {
+        const fallbackHeaders: Record<string, string> = { Accept: 'application/json' };
+        if (this.apiKey) fallbackHeaders['x-api-key'] = this.apiKey;
+        res = await this.fetchFn(url, { headers: fallbackHeaders, signal: controller.signal });
+      }
       if (res.status === 429) {
         const retryHeader = res.headers.get('Retry-After');
         const retryAfter = retryHeader ? Number(retryHeader) : undefined;
@@ -223,7 +241,11 @@ export class AudiusProvider implements MusicProvider {
       if (err instanceof Error && err.name === 'AbortError') {
         throw new ProviderError('Audius request timed out. Check your connection.', 'TIMEOUT');
       }
-      throw new ProviderError('Unable to reach Audius. Check your internet connection.', 'NETWORK');
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      throw new ProviderError(
+        `Unable to reach Audius${detail}. Check your internet connection.`,
+        'NETWORK'
+      );
     } finally {
       clearTimeout(timer);
     }

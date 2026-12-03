@@ -47,6 +47,23 @@ export function GlobalYouTubeHost() {
           : [styles.dockCard, { bottom: TAB_DOCK_BOTTOM }]
       }
     >
+      <View
+        key="yt-player-slot"
+        style={
+          isPlayerScreen
+            ? { width: hero.width, height: hero.height }
+            : styles.dockVideoWrap
+        }
+      >
+        <YouTubeEmbedView
+          videoId={currentTrack.youtubeVideoId}
+          command={ytCommand}
+          onStatus={reportYouTubeStatus}
+          onEnded={handleYouTubeEnded}
+          onError={reportYouTubeError}
+        />
+      </View>
+
       {!isPlayerScreen ? (
         <Pressable
           onPress={() => router.push('/player')}
@@ -73,22 +90,6 @@ export function GlobalYouTubeHost() {
           </View>
         </Pressable>
       ) : null}
-
-      <View
-        style={
-          isPlayerScreen
-            ? { width: hero.width, height: hero.height }
-            : styles.dockVideoWrap
-        }
-      >
-        <YouTubeEmbedView
-          videoId={currentTrack.youtubeVideoId}
-          command={ytCommand}
-          onStatus={reportYouTubeStatus}
-          onEnded={handleYouTubeEnded}
-          onError={reportYouTubeError}
-        />
-      </View>
     </View>
   );
 }

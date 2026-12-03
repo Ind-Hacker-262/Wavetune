@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { usePlayer } from '../player/PlayerContext';
 import {
@@ -35,7 +35,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const [connectionStatus, setConnectionStatus] = useState('disconnected');
 
   const connRef = useRef<RoomConnection | null>(null);
-  const participantIdRef = useRef<string>(`u_${Math.random().toString(36).slice(2, 9)}`);
+  const participantId = useId();
   const playerStateRef = useRef({ currentTrack, isPlaying, currentTime });
 
   useEffect(() => {
@@ -60,13 +60,13 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const broadcastHostState = useCallback(() => {
     const snap = playerStateRef.current;
     connRef.current?.broadcastState({
-      hostId: participantIdRef.current,
+      hostId: participantId,
       track: snap.currentTrack,
       isPlaying: snap.isPlaying,
       positionSeconds: snap.currentTime,
       sentAtMs: Date.now(),
     });
-  }, []);
+  }, [participantId]);
 
   const createRoom = useCallback(() => {
     if (!isSupabaseConfigured()) return;
@@ -74,7 +74,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const code = generateRoomCode();
     const conn = connectListeningRoom(
       code,
-      participantIdRef.current,
+      participantId,
       () => {},
       setMemberCount,
       (status) => {
@@ -86,7 +86,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     connRef.current = conn;
     setRoomCode(code);
     setRole('host');
-  }, [broadcastHostState, leaveRoom]);
+  }, [broadcastHostState, leaveRoom, participantId]);
 
   const handleGuestSync = useCallback(
     async (payload: RoomSyncPayload) => {
@@ -120,7 +120,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       leaveRoom();
       const conn = connectListeningRoom(
         code,
-        participantIdRef.current,
+        participantId,
         (payload) => void handleGuestSync(payload),
         setMemberCount,
         setConnectionStatus
@@ -130,7 +130,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       setRoomCode(code);
       setRole('guest');
     },
-    [handleGuestSync, leaveRoom]
+    [handleGuestSync, leaveRoom, participantId]
   );
 
   useEffect(() => {

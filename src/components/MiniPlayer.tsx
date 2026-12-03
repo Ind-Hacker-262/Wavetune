@@ -19,7 +19,7 @@ export function MiniPlayer() {
     nextTrack,
   } = usePlayer();
 
-  if (!currentTrack) return null;
+  if (!currentTrack || currentTrack.provider === 'youtube') return null;
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 

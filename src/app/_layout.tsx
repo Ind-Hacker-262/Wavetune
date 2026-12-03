@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { GlobalYouTubeHost } from '@/components/GlobalYouTubeHost';
 import { LibraryProvider } from '@/database/LibraryContext';
 import { PreferencesProvider } from '@/database/PreferencesContext';
 import { RoomProvider } from '@/database/RoomContext';
@@ -52,11 +53,11 @@ export default function RootLayout() {
                   <Stack.Screen
                     name="player"
                     options={{
-                      presentation: 'modal',
                       animation: 'slide_from_bottom',
                     }}
                   />
                 </Stack>
+                <GlobalYouTubeHost />
               </LibraryProvider>
             </RoomProvider>
           </PlayerProvider>

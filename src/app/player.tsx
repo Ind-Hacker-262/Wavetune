@@ -14,10 +14,10 @@ import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArtworkImage } from '@/components/ArtworkImage';
+import { getYouTubeHeroDimensions } from '@/components/GlobalYouTubeHost';
 import { LyricsView } from '@/components/LyricsView';
 import { PlaylistModal } from '@/components/PlaylistModal';
 import { SeekBar } from '@/components/SeekBar';
-import { YouTubeEmbedView } from '@/components/YouTubeEmbedView';
 import { useLibrary } from '@/database/LibraryContext';
 import { usePreferences } from '@/database/PreferencesContext';
 import { usePlayer } from '@/player/PlayerContext';
@@ -43,7 +43,6 @@ export default function NowPlayingScreen() {
     shuffle,
     repeatMode,
     error,
-    ytCommand,
     sleepTimerMinutes,
     togglePlayPause,
     nextTrack,
@@ -56,14 +55,12 @@ export default function NowPlayingScreen() {
     toggleShuffle,
     cycleRepeatMode,
     retryCurrentTrack,
-    reportYouTubeStatus,
-    reportYouTubeError,
-    handleYouTubeEnded,
   } = usePlayer();
 
   const artworkSize = preferences.compactPlayer
     ? Math.min(width - 120, 200)
     : Math.min(width - 64, 340);
+  const ytHero = getYouTubeHeroDimensions(width);
 
   const cycleSleepTimer = () => {
     const order = [null, 15, 30, 60] as const;
@@ -191,15 +188,7 @@ export default function NowPlayingScreen() {
       )}
 
       {currentTrack.provider === 'youtube' && currentTrack.youtubeVideoId ? (
-        <View style={viewMode === 'artwork' ? styles.ytHeroWrap : styles.ytCompactWrap}>
-          <YouTubeEmbedView
-            videoId={currentTrack.youtubeVideoId}
-            command={ytCommand}
-            onStatus={reportYouTubeStatus}
-            onEnded={handleYouTubeEnded}
-            onError={reportYouTubeError}
-          />
-        </View>
+        <View style={{ height: ytHero.height + 12 }} />
       ) : null}
 
       {viewMode === 'lyrics' ? (
@@ -566,14 +555,6 @@ const styles = StyleSheet.create({
   mainBody: {
     flex: 1,
     justifyContent: 'space-evenly',
-  },
-  ytHeroWrap: {
-    marginTop: WaveTheme.spacing.lg,
-  },
-  ytCompactWrap: {
-    marginTop: WaveTheme.spacing.xs,
-    maxHeight: 150,
-    overflow: 'hidden',
   },
   artworkWrap: {
     alignItems: 'center',

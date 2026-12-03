@@ -178,7 +178,8 @@ export function YouTubeEmbedView({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    height: '100%',
+    minHeight: 200,
     borderRadius: WaveTheme.radius.lg,
     overflow: 'hidden',
     backgroundColor: WaveTheme.colors.surface,

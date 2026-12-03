@@ -46,6 +46,7 @@ export type PlayerContextValue = {
   enqueueTrack: (track: Track, placement?: 'next' | 'end' | 'mix10') => void;
   removeFromQueue: (index: number) => void;
   setSleepTimer: (minutes: number | null) => void;
+  stopPlayback: () => void;
   skipToIndex: (index: number) => void;
   togglePlayPause: () => void;
   nextTrack: () => void;
@@ -437,6 +438,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [sendYouTubeCommand]
   );
 
+  const stopPlayback = useCallback(() => {
+    if (sleepTimerRef.current) {
+      clearTimeout(sleepTimerRef.current);
+      sleepTimerRef.current = null;
+      setSleepTimerMinutes(null);
+    }
+    disposePlaylist();
+    hasPlayedAudioRef.current = false;
+    consecutivePausedTicksRef.current = 0;
+    intendedPlayingRef.current = false;
+    setIntendedPlaying(false);
+    setStatus(null);
+    setError(null);
+    queueRef.current = INITIAL_QUEUE_STATE;
+    setQueueState(INITIAL_QUEUE_STATE);
+  }, [disposePlaylist]);
+
   const togglePlayPause = useCallback(() => {
     const active = queueRef.current.queue[queueRef.current.currentIndex];
     if (!active) return;
@@ -694,6 +712,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       enqueueTrack,
       removeFromQueue,
       setSleepTimer,
+      stopPlayback,
       skipToIndex,
       togglePlayPause,
       nextTrack,
@@ -738,6 +757,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       skipToIndex,
       sleepTimerMinutes,
       stableIsPlaying,
+      stopPlayback,
       togglePlayPause,
       toggleShuffle,
       volume,

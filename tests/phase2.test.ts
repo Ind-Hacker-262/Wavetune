@@ -85,7 +85,12 @@ test('enqueueTrackInState inserts next/end without duplicating and removeTrackFr
   state = enqueueTrackInState(state, makeTrack('3'), 'end');
   assert.deepEqual(state.queue.map((t) => t.id), ['1', '2', '3']);
 
+  state = enqueueTrackInState(state, makeTrack('4'), 'mix10');
+  assert.equal(state.queue[0]?.id, '1');
+  assert.equal(state.queue.length, 4);
+  assert.ok(state.queue.some((t) => t.id === '4'));
+
   state = removeTrackFromQueueState(state, 1);
-  assert.deepEqual(state.queue.map((t) => t.id), ['1', '3']);
+  assert.equal(state.queue.length, 3);
   assert.equal(state.currentIndex, 0);
 });

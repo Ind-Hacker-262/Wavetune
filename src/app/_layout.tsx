@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LibraryProvider } from '@/database/LibraryContext';
 import { PreferencesProvider } from '@/database/PreferencesContext';
+import { RoomProvider } from '@/database/RoomContext';
 import { PlayerProvider } from '@/player/PlayerContext';
 import { WaveTheme } from '@/theme/tokens';
 
@@ -34,27 +35,30 @@ export default function RootLayout() {
       <ThemeProvider value={WaveNavigationTheme}>
         <PreferencesProvider>
           <PlayerProvider>
-            <LibraryProvider>
-              <StatusBar style="light" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: WaveTheme.colors.background },
-                }}
-              >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="discover-detail" />
-                <Stack.Screen name="playlist/[id]" />
-                <Stack.Screen name="settings" />
-                <Stack.Screen
-                  name="player"
-                  options={{
-                    presentation: 'modal',
-                    animation: 'slide_from_bottom',
+            <RoomProvider>
+              <LibraryProvider>
+                <StatusBar style="light" />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: WaveTheme.colors.background },
                   }}
-                />
-              </Stack>
-            </LibraryProvider>
+                >
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="discover-detail" />
+                  <Stack.Screen name="playlist/[id]" />
+                  <Stack.Screen name="rooms" />
+                  <Stack.Screen name="settings" />
+                  <Stack.Screen
+                    name="player"
+                    options={{
+                      presentation: 'modal',
+                      animation: 'slide_from_bottom',
+                    }}
+                  />
+                </Stack>
+              </LibraryProvider>
+            </RoomProvider>
           </PlayerProvider>
         </PreferencesProvider>
       </ThemeProvider>

@@ -257,6 +257,15 @@ export default function HomeScreen() {
             <WaveTuneBrand />
             <View style={styles.headerActions}>
               <Pressable
+                onPress={() => router.push('/rooms')}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Listening rooms"
+                style={styles.iconBtn}
+              >
+                <Ionicons name="people-outline" size={21} color={WaveTheme.colors.textSecondary} />
+              </Pressable>
+              <Pressable
                 onPress={() => router.push('/(tabs)/search')}
                 hitSlop={10}
                 accessibilityRole="button"

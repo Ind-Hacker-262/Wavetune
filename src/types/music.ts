@@ -87,9 +87,10 @@ export type LyricsResult = {
 export type UserPreferences = {
   accentMode: 'violet' | 'indigo';
   compactRows: boolean;
+  compactPlayer: boolean;
   keepScreenAwakeOnLyrics: boolean;
   autoplayNext: boolean;
   skipIntervalSeconds: 10 | 15 | 30;
   defaultVolume: number;
-  queuePlacement: 'next' | 'end';
+  queuePlacement: 'next' | 'end' | 'mix10';
 };

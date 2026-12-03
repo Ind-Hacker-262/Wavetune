@@ -10,7 +10,7 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(url && anonKey);
 }
 
-function getSupabaseClient(): SupabaseClient | null {
+export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
   if (!cachedClient) {
     cachedClient = createClient(

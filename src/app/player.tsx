@@ -19,6 +19,7 @@ import { PlaylistModal } from '@/components/PlaylistModal';
 import { SeekBar } from '@/components/SeekBar';
 import { YouTubeEmbedView } from '@/components/YouTubeEmbedView';
 import { useLibrary } from '@/database/LibraryContext';
+import { usePreferences } from '@/database/PreferencesContext';
 import { usePlayer } from '@/player/PlayerContext';
 import { WaveTheme } from '@/theme/tokens';
 import { formatDuration } from '@/utils/format';
@@ -28,6 +29,7 @@ export default function NowPlayingScreen() {
   const [viewMode, setViewMode] = useState<'artwork' | 'lyrics' | 'queue'>('artwork');
   const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
   const { isFavourite, toggleFavourite } = useLibrary();
+  const { preferences } = usePreferences();
 
   const {
     currentTrack,
@@ -59,7 +61,9 @@ export default function NowPlayingScreen() {
     handleYouTubeEnded,
   } = usePlayer();
 
-  const artworkSize = Math.min(width - 64, 340);
+  const artworkSize = preferences.compactPlayer
+    ? Math.min(width - 120, 200)
+    : Math.min(width - 64, 340);
 
   const cycleSleepTimer = () => {
     const order = [null, 15, 30, 60] as const;
@@ -116,6 +120,16 @@ export default function NowPlayingScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <Pressable
+            onPress={() => router.push('/rooms')}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Listening rooms"
+            style={styles.headerBtn}
+          >
+            <Ionicons name="people-outline" size={19} color={WaveTheme.colors.text} />
+          </Pressable>
+
           <Pressable
             onPress={cycleSleepTimer}
             hitSlop={10}

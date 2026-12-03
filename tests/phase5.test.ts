@@ -8,6 +8,11 @@ import {
   fetchLyricsForTrack,
   LyricsError,
 } from '../src/services/lyricsService';
+import {
+  computeDriftAdjustedPosition,
+  generateRoomCode,
+  normalizeRoomCode,
+} from '../src/services/roomService';
 import type { Track } from '../src/types/music';
 
 function makeTrack(overrides: Partial<Track> = {}): Track {
@@ -91,4 +96,22 @@ test('fetchLyricsForTrack handles plain-only lyrics and 429 rate limits', async 
     (err: unknown) =>
       err instanceof LyricsError && err.code === 'RATE_LIMIT' && err.retryAfterSeconds === 8
   );
+});
+
+test('roomService generates valid room codes and computes drift-adjusted timestamps', () => {
+  const code = generateRoomCode();
+  assert.match(code, /^WT-[A-Z0-9]{4}$/);
+  assert.equal(normalizeRoomCode(' wt-8f3k '), 'WT-8F3K');
+
+  const pausedPos = computeDriftAdjustedPosition(
+    { isPlaying: false, positionSeconds: 42, sentAtMs: 1000 },
+    6000
+  );
+  assert.equal(pausedPos, 42);
+
+  const playingPos = computeDriftAdjustedPosition(
+    { isPlaying: true, positionSeconds: 40, sentAtMs: 1000 },
+    3500
+  );
+  assert.equal(playingPos, 42.5);
 });

@@ -13,6 +13,7 @@ const SKIP_OPTIONS = [10, 15, 30] as const;
 const QUEUE_PLACEMENT_OPTIONS = [
   ['end', 'Add to End'],
   ['next', 'Play Next'],
+  ['mix10', 'Mix Next 10'],
 ] as const;
 const VOLUME_OPTIONS = [
   { label: '50%', value: 0.5 },
@@ -81,6 +82,19 @@ export default function SettingsScreen() {
             <Switch
               value={preferences.compactRows}
               onValueChange={(val) => updatePreferences({ compactRows: val })}
+              trackColor={{ false: WaveTheme.colors.border, true: accentColor }}
+              thumbColor={WaveTheme.colors.text}
+            />
+          </View>
+
+          <View style={styles.cardRow}>
+            <View style={styles.cardRowMeta}>
+              <Text style={styles.rowTitle}>Compact Now Playing</Text>
+              <Text style={styles.rowSub}>Use smaller artwork instead of immersive full art</Text>
+            </View>
+            <Switch
+              value={preferences.compactPlayer}
+              onValueChange={(val) => updatePreferences({ compactPlayer: val })}
               trackColor={{ false: WaveTheme.colors.border, true: accentColor }}
               thumbColor={WaveTheme.colors.text}
             />
@@ -181,6 +195,25 @@ export default function SettingsScreen() {
               bands) compiled via EAS Build (`eas build --profile development`).{'\n'}
               2. Or integrate `react-native-audio-api` (Web Audio BiquadFilterNode graph) in a custom
               iOS development build.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Feature Scope & Licensing Notes</Text>
+          <View style={styles.card}>
+            <Text style={styles.eqSubhead}>Included (Legitimate & ₹0):</Text>
+            <Text style={styles.eqBody}>
+              • Web PWA (Vercel), iOS Expo Go & EAS Build support{'\n'}
+              • Audius open-network full audio + background lock-screen playback{'\n'}
+              • Official YouTube IFrame embeds (foreground only, compliant){'\n'}
+              • Smart Queue (End / Next / Mix Next 10), Sleep Timer, LRCLIB Synced Lyrics{'\n'}
+              • Collaborative Listening Rooms via Supabase Realtime
+            </Text>
+            <Text style={styles.eqSubhead}>Intentionally Excluded:</Text>
+            <Text style={styles.eqBody}>
+              WaveTune never bypasses YouTube ads, strips DRM, extracts raw YouTube audio for
+              locked-screen playback, or caches commercial copyrighted MP3s offline.
             </Text>
           </View>
         </View>

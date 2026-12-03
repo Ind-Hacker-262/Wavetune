@@ -9,6 +9,7 @@ const PREFERENCES_KEY = 'wavetune:preferences:v1';
 export const DEFAULT_PREFERENCES: UserPreferences = {
   accentMode: 'violet',
   compactRows: false,
+  compactPlayer: false,
   keepScreenAwakeOnLyrics: false,
   autoplayNext: true,
   skipIntervalSeconds: 15,

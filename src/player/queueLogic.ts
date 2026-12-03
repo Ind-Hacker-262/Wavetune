@@ -92,7 +92,7 @@ export function clampSeekTime(seconds: number, durationSeconds: number): number 
 export function enqueueTrackInState(
   state: QueueState,
   track: Track,
-  placement: 'next' | 'end'
+  placement: 'next' | 'end' | 'mix10'
 ): QueueState {
   if (!track.isPlayable) return state;
   if (state.queue.length === 0 || state.currentIndex < 0) {
@@ -105,7 +105,16 @@ export function enqueueTrackInState(
 
   const filteredQueue = state.queue.filter((t) => t.id !== track.id);
   const currentIdx = Math.max(0, filteredQueue.findIndex((t) => t.id === current?.id));
-  const insertAt = placement === 'next' ? currentIdx + 1 : filteredQueue.length;
+  let insertAt: number;
+  if (placement === 'next') {
+    insertAt = currentIdx + 1;
+  } else if (placement === 'mix10') {
+    const maxOffset = Math.min(10, filteredQueue.length - currentIdx);
+    const offset = maxOffset <= 1 ? 1 : 1 + Math.floor(Math.random() * maxOffset);
+    insertAt = Math.min(filteredQueue.length, currentIdx + offset);
+  } else {
+    insertAt = filteredQueue.length;
+  }
   const nextQueue = [
     ...filteredQueue.slice(0, insertAt),
     track,

@@ -43,7 +43,7 @@ export type PlayerContextValue = {
   ytCommand: YouTubeEmbedCommand | null;
   sleepTimerMinutes: number | null;
   playTrack: (track: Track, queueTracks?: Track[]) => Promise<void>;
-  enqueueTrack: (track: Track, placement?: 'next' | 'end') => void;
+  enqueueTrack: (track: Track, placement?: 'next' | 'end' | 'mix10') => void;
   removeFromQueue: (index: number) => void;
   setSleepTimer: (minutes: number | null) => void;
   skipToIndex: (index: number) => void;
@@ -359,7 +359,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const enqueueTrack = useCallback(
-    (track: Track, placement?: 'next' | 'end') => {
+    (track: Track, placement?: 'next' | 'end' | 'mix10') => {
       if (!track.isPlayable) {
         setError(track.unplayableReason ?? 'This track cannot be queued.');
         return;

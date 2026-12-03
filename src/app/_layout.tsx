@@ -1,18 +1,63 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { LibraryProvider } from '@/database/LibraryContext';
+import { PreferencesProvider } from '@/database/PreferencesContext';
+import { PlayerProvider } from '@/player/PlayerContext';
+import { WaveTheme } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+const WaveNavigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: WaveTheme.colors.accent,
+    background: WaveTheme.colors.background,
+    card: WaveTheme.colors.surface,
+    text: WaveTheme.colors.text,
+    border: WaveTheme.colors.border,
+    notification: WaveTheme.colors.accent,
+  },
+};
+
+export default function RootLayout() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: WaveTheme.colors.background }}>
+      <ThemeProvider value={WaveNavigationTheme}>
+        <PreferencesProvider>
+          <PlayerProvider>
+            <LibraryProvider>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: WaveTheme.colors.background },
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="discover-detail" />
+                <Stack.Screen name="playlist/[id]" />
+                <Stack.Screen name="settings" />
+                <Stack.Screen
+                  name="player"
+                  options={{
+                    presentation: 'modal',
+                    animation: 'slide_from_bottom',
+                  }}
+                />
+              </Stack>
+            </LibraryProvider>
+          </PlayerProvider>
+        </PreferencesProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

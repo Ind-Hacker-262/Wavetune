@@ -57,7 +57,7 @@ export class YouTubeEmbedProvider implements MusicProvider {
 
   constructor(options: { apiKey?: string; fetchFn?: typeof fetch } = {}) {
     this.apiKey = options.apiKey ?? process.env.EXPO_PUBLIC_YOUTUBE_API_KEY?.trim();
-    this.fetchFn = options.fetchFn ?? fetch;
+    this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
   private assertKey(): string {

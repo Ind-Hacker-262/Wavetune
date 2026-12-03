@@ -187,7 +187,7 @@ export class AudiusProvider implements MusicProvider {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.appName = options.appName ?? process.env.EXPO_PUBLIC_AUDIUS_APP_NAME ?? 'WaveTune';
     this.apiKey = options.apiKey ?? process.env.EXPO_PUBLIC_AUDIUS_API_KEY;
-    this.fetchFn = options.fetchFn ?? fetch;
+    this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
   private async requestJson<T>(path: string, query: Record<string, string | number | undefined> = {}): Promise<T> {
